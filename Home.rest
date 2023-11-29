@@ -1552,7 +1552,8 @@ the only target specified.
         
          errout
                   Template to execute a command with error checking.
-        
+         newline
+                  The string literal to pass the shell that results in a single newline character when used outside of any quoting characters.
          separator
                   Character used by the shell to "concatenate" commands, allowing multiple commands on one line.
         
@@ -1563,7 +1564,7 @@ the only target specified.
 
                   .SHELL: name=cmd.exe path=C:\Windows\System32\cmd.exe \
                   check="echo %s\n" ignore="%s\n" errout="%s||exit !errorlevel!"
-                  seperator=&
+                  newline="&echo:" separator=&
 
 **.SILENT**
          Apply the **.SILENT** attribute to any specified sources.  If no
