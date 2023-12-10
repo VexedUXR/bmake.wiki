@@ -1572,7 +1572,7 @@ the only target specified.
          command in the file.
 
 **.STALE**
-         This target gets run when a dependency file contains stale en tries, having |u| .ALLSRC\ |eu| set to the name of that dependency file.
+         This target gets run when a dependency file contains stale entries, having |u| .ALLSRC\ |eu| set to the name of that dependency file.
 
 **.SUFFIXES**
          Each source specifies a suffix to **bmake**.  If no sources are
