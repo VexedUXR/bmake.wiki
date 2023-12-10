@@ -1563,7 +1563,7 @@ the only target specified.
          Example::
 
                   .SHELL: name=cmd.exe path=C:\Windows\System32\cmd.exe \
-                  check="echo %s\n" ignore="%s\n" errout="%s||exit !errorlevel!"
+                  check="echo %s\n" ignore="%s\n" errout="%s||exit !errorlevel!" \
                   newline="&echo:" separator=&
 
 **.SILENT**
