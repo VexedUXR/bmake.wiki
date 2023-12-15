@@ -1539,24 +1539,35 @@ the only target specified.
 
          name
                   This is the minimal specification, used to select
-                  one of the built-in shell specs; sh, ksh, and csh.
+                  one of the built-in shell specs; cmd and pwsh.
 
          path
                   Specifies the absolute path to the shell.
 
-         check
+         echo
                   Template to echo a command.
 
          ignore
                   Template to execute a command without error checking.
         
-         errout
+         check
                   Template to execute a command with error checking.
-         newline
-                  The string literal to pass the shell that results in a single newline character when used outside of any quoting characters.
+
+         meta
+                  A list of characters that are treated specially by the shell.
+
+         special
+                  Characters that need to be escaped in a special way, multiple characters
+                  can be added in a comma separated list. e.g a,!a,b,^b, means that 'a' can
+                  be escaped using '!a' and 'b' can be escaped using '^b'.
+                  The delimiter can be anything.
+
          separator
                   Character used by the shell to "concatenate" commands, allowing multiple commands on one line.
-        
+
+         escape
+                  Character used by the shell to escape characters.
+
          commentChar
                   Character used by the shell for comments.
         
