@@ -1568,7 +1568,7 @@ the only target specified.
          escape
                   Character used by the shell to escape characters.
 
-         commentChar
+         comment
                   Character used by the shell for comments.
         
          Example::
