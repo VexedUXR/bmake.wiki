@@ -816,6 +816,11 @@ In addition, **bmake** sets or knows about the following variables:
         The list of targets explicitly specified on the command line, if
         any.
 
+|u| VPATH\ |eu|
+        The semicolon-separated  (";")  list  of  directories  that  make
+        searches for files.  This variable is supported for compatibility
+        with old make programs only, use '.PATH' instead.
+
 Variable modifiers
 ------------------
 The general format of a variable expansion is:
