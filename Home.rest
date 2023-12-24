@@ -1553,6 +1553,9 @@ the only target specified.
          check
                   Template to execute a command with error checking.
 
+         exec
+                  The flag to pass the shell to execute a specified command then exit.
+
          meta
                   A list of characters that are treated specially by the shell.
 
@@ -1575,7 +1578,7 @@ the only target specified.
 
                   .SHELL: name=cmd.exe path=C:\\Windows\\System32\\cmd.exe \
                   echo="echo %s" ignore="%s" check="%s||exit" separator=& \
-                  meta=\n%&<>^| escape=^ special=\n,&echo:,
+                  meta=\n%&<>^| escape=^ special=\n,&echo:, exec=/c
 
 **.SILENT**
          Apply the **.SILENT** attribute to any specified sources.  If no
