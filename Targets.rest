@@ -290,7 +290,7 @@ the only target specified.
          sources.
 
 **.SHELL**
-         Sets the shell that **bmake** uses to execute commands in jobs mode.
+         Sets the shell that **bmake** uses to execute commands.
          The sources are a set of |u| field\ |eu|\ **=**\ |u|\ value\ |eu| pairs.
 
          name
