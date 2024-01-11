@@ -1,0 +1,805 @@
+====================
+VARIABLE ASSIGNMENTS
+====================
+Variables in **bmake** behave much like macros in the C preprocessor.
+
+Variable assignments have the form '|u|\ NAME\ |eu| |u| op\ |eu| |u| value\ |eu|', where:
+
+* |u| NAME\ |eu|    is a single-word variable name, consisting, by tradition, of all upper-case letters,
+
+* |u| op\ |eu|      is one of the variable assignment operators described below, and
+
+* |u| value\ |eu|   is interpreted according to the variable assignment operator.
+
+Whitespace around |u| NAME\ |eu|, |u| op\ |eu| and |u| value\ |eu| is discarded.
+
+Variable assignment operators
+-----------------------------
+The five operators that assign values to variables are:
+
+* **=**
+        Assign the value to the variable.  Any previous value is overwritten.
+
+* **+=**
+        Append the value to the current value of the variable, separating them by a single space.
+
+* **?=**
+        Assign the value to the variable if it is not already defined.
+
+* **:=**
+        Expand the value, then assign it to the variable.
+
+            |u| NOTE\ |eu|: References to undefined variables are |u| not\ |eu| expanded.  This can cause problems when variable modifiers are used.
+
+* **!=**
+        Expand the value and pass it to the shell for execution, then assign the output from the child's standard output to the variable. Any newlines in the result are replaced with spaces.
+
+Expansion of variables
+----------------------
+In most contexts where variables are expanded, '$$' expands to a single
+dollar sign.  In other contexts (most variable modifiers, string literals
+in conditions), '\\$' expands to a single dollar sign.
+
+References to variables have the form **${** |u| name\ |eu|\ [\ **:** |u| modifiers\ |eu|]\ **}** or
+**$(**\ |u|\ name\ |eu|\ [\ **:**\ |u| modifiers\ |eu|]\ **)**\ .  If the variable name consists of only a single
+character and the expression contains no modifiers, the surrounding curly
+braces or parentheses are not required.  This shorter form is not recommended.
+
+If the variable name contains a dollar, the name itself is expanded
+first.  This allows almost arbitrary variable names, however names containing dollar, braces, parentheses or whitespace are really best
+avoided.
+
+If the result of expanding a nested variable expression contains a dollar
+sign ('$'), the result is subject to further expansion.
+
+Variable substitution occurs at four distinct times, depending on where
+the variable is being used.
+
+1.   Variables in dependency lines are expanded as the line is read.
+
+2.   Variables in conditionals are expanded individually, but only as far
+     as necessary to determine the result of the conditional.
+
+3.   Variables in shell commands are expanded when the shell command is
+     executed.
+
+4.   **.for** loop index variables are expanded on each loop iteration.  Note
+     that other variables are not expanded when composing the body of a
+     loop, so the following example code::
+
+           .for i in 1 2 3
+           a+=     ${i}
+           j=      ${i}
+           b+=     ${j}
+           .endfor
+
+           all:
+                   @echo ${a}
+                   @echo ${b}
+
+     prints:
+
+           | 1 2 3
+           | 3 3 3
+
+     After the loop is executed:
+
+     |u| a\ |eu|       contains '${:U1} ${:U2} ${:U3}', which expands to '1 2 3'.
+
+     |u| j\ |eu|       contains '${:U3}', which expands to '3'.
+
+     |u| b\ |eu|       contains '${j} ${j} ${j}', which expands to '${:U3} ${:U3} ${:U3}' and further to '3 3 3'.
+
+Variable classes
+----------------
+The four different classes of variables (in order of increasing precedence) are:
+
+Environment variables
+
+        Variables defined as part of **bmake's** environment.
+
+Global variables
+
+        Variables defined in the makefile or in included makefiles.
+
+Command line variables
+
+        Variables defined as part of the command line.
+
+Local variables
+
+        Variables that are defined specific to a certain target.
+
+Local variables can be set on a dependency line, unless |u| .MAKE.TARGET_LOCAL_VARIABLES\ |eu| is set to 'false'.  The rest of the line (which already has had global variables expanded) is the variable value. For example::
+
+      COMPILER_WRAPPERS= ccache distcc icecc
+
+      ${OBJS}: .MAKE.META.CMP_FILTER=${COMPILER_WRAPPERS:S,^,N,}
+
+Only the targets '${OBJS}' are impacted by that filter (in "meta" mode)
+and simply enabling/disabling any of the compiler wrappers does not render all of those targets out-of-date.
+
+      |u| NOTE\ |eu|: target-local variable assignments behave differently in that;
+
+      **+=**      Only appends to a previous local assignment for the same
+              target and variable.
+
+      **:=**      Is redundant with respect to global variables, which have
+              already been expanded.
+
+The seven built-in local variables are:
+
+|u| .ALLSRC\ |eu|
+    The list of all sources for this target; also known as '|u|\ >\ |eu|'.
+
+|u| .ARCHIVE\ |eu|
+    The name of the archive file; also known as '|u|\ !\ |eu|'.
+
+|u| .IMPSRC\ |eu|
+    In suffix-transformation rules, the name/path of the source from which the target is to be transformed (the "implied" source); also known as '|u|\ <\ |eu|'.  It is not defined in explicit rules.
+
+|u| .MEMBER\ |eu|
+    The name of the archive member; also known as '|u|\ %\ |eu|'.
+
+|u| .OODATE\ |eu|
+    The list of sources for this target that were deemed out of-date; also known as '|u|\ ?\ |eu|'.
+
+|u| .PREFIX\ |eu|
+    The name of the target with suffix (if declared in **.SUFFIXES**) removed; also known as '|u|\ \*\ |eu|'.
+
+|u| .TARGET\ |eu|
+    The name of the target; also known as '|u| @\ |eu|'.  For compatibility with other makes this is an alias for |u| .ARCHIVE\ |eu| in archive member rules.
+
+The shorter forms ('|u|\ >\ |eu|', '|u|\ !\ |eu|',\ '|u|\ <\ |eu|',\ '|u| %\ |eu|',\ '|u| ?\ |eu|', '|u|\*\ |eu|', and '|u|\ @\ |eu|') are permitted for backward compatibility with historical makefiles and legacy POSIX make and are not recommended.
+
+Variants of these variables with the punctuation followed immediately by
+'D' or 'F', e.g. '$(@D)', are legacy forms equivalent to using the ':H'
+and ':T' modifiers.  These forms are accepted for compatibility with AT&T
+System V UNIX makefiles and POSIX but are not recommended.
+
+Four of the local variables may be used in sources on dependency lines
+because they expand to the proper value for each target on the line.
+These variables are '|u|.TARGET\ |eu|', '|u|.PREFIX\ |eu|', '|u|.ARCHIVE\ |eu|', and '|u|.MEMBER\ |eu|'.
+
+Additional built-in variables
+-----------------------------
+In addition, **bmake** sets or knows about the following variables:
+
+|u| .ALLTARGETS\ |eu|
+        The list of all targets encountered in the makefiles.  If evaluated during makefile parsing, lists only those targets encountered thus far.
+
+|u| .CURDIR\ |eu|
+        A path to the directory where **bmake** was executed.
+
+|u| .ERROR_CMD\ |eu|
+        Is used in error handling, see |u| MAKE_PRINT_VAR_ON_ERROR\ |eu|.
+
+|u| .ERROR_CWD\ |eu|
+        Is used in error handling, see |u| MAKE_PRINT_VAR_ON_ERROR\ |eu|.
+
+|u| .ERROR_META_FILE\ |eu|
+        Is used in error handling in "meta" mode, see
+        |u| MAKE_PRINT_VAR_ON_ERROR\ |eu|.
+
+|u| .ERROR_TARGET\ |eu|
+        Is used in error handling, see |u| MAKE_PRINT_VAR_ON_ERROR\ |eu|.
+
+|u| .INCLUDEDFROMDIR\ |eu|
+        The directory of the file this makefile was included from.
+
+|u| .INCLUDEDFROMFILE\ |eu|
+        The filename of the file this makefile was included from.
+
+|u| MACHINE\ |eu|
+        The machine hardware name.
+        
+         |u|\ **NOTE:**\ |eu| This is the same as MACHINE_ARCH
+
+|u| MACHINE_ARCH\ |eu|
+        The machine processor architecture name.
+
+|u| MAKE\ |eu|
+        The name that **bmake** was executed with (|u| argv[0]\ |eu|).
+
+|u| .MAKE\ |eu|
+        The same as |u| MAKE\ |eu|, for compatibility.  The preferred variable to
+        use is the environment variable MAKE because it is more compatible with other make variants and cannot be confused with the special target with the same name.
+
+|u| .MAKE.DEPENDFILE\ |eu|
+        Names the makefile (default '|u| .depend\ |eu|') from which generated dependencies are read.
+
+|u| .MAKE.DIE_QUIETLY\ |eu|
+        If set to 'true', do not print error information at the end.
+
+|u| .MAKE.EXPAND_VARIABLES\ |eu|
+        A boolean that controls the default behavior of the **-V** option.
+        If true, variable values printed with **-V** are fully expanded; if
+        false, the raw variable contents (which may include additional
+        unexpanded variable references) are shown.
+
+|u| .MAKE.EXPORTED\ |eu|
+        The list of variables exported by **bmake**.
+
+|u| MAKEFILE\ |eu|
+        The top-level makefile that is currently read, as given in the
+        command line.
+
+|u| .MAKEFLAGS\ |eu|
+        The environment variable 'MAKEFLAGS' may contain anything that
+        may be specified on **bmake**'s command line.  Anything specified on
+        **bmake**'s command line is appended to the |u| .MAKEFLAGS\ |eu| variable,
+        which is then added to the environment for all programs that
+        **bmake** executes.
+
+|u| .MAKE.GID\ |eu|
+        The numeric group ID of the user running **bmake**. It is read-only.
+        
+         |u|\ **NOTE:**\ |eu| This is always -1.
+
+|u| .MAKE.JOB.PREFIX\ |eu|
+        If **bmake** is run with **-j**, the output for each target is prefixed
+        with a token
+        |n| --- |u| target\ |eu| --- |n|
+        the first part of which can be controlled via |u| .MAKE.JOB.PREFIX\ |eu|.
+        If |u| .MAKE.JOB.PREFIX\ |eu| is empty, no token is printed.  For example,
+        setting |u| .MAKE.JOB.PREFIX\ |eu| to
+        '${.newline}---${.MAKE:T}[${.MAKE.PID}]' would produce tokens
+        like
+        |n| ---make[1234] |u| target\ |eu| --- |n|
+        making it easier to track the degree of parallelism being
+        achieved.
+
+|u| .MAKE.JOBS\ |eu|
+        The argument to the **-j** option.
+
+|u| .MAKE.JOBS.C\ |eu|
+        A read-only boolean that indicates whether the **-j** option supports
+        use of 'C'.
+
+|u| .MAKE.LEVEL\ |eu|
+        The recursion depth of **bmake**.  The top-level instance of **bmake**
+        has level 0, and each child make has its parent level plus 1.
+        This allows tests like: .if ${.MAKE.LEVEL} == 0 to protect things
+        which should only be evaluated in the top-level instance of
+        **bmake**.
+
+|u| .MAKE.LEVEL.ENV\ |eu|
+        The name of the environment variable that stores the level of
+        nested calls to **bmake**.
+
+|u| .MAKE.MAKEFILE_PREFERENCE\ |eu|
+        The ordered list of makefile names (default '|u| makefile\ |eu|',
+        '|u| Makefile\ |eu|') that **bmake** looks for.
+
+|u| .MAKE.MAKEFILES\ |eu|
+        The list of makefiles read by **bmake**, which is useful for tracking
+        dependencies.  Each makefile is recorded only once, regardless of
+        the number of times read.
+
+|u| .MAKE.META.BAILIWICK\ |eu|
+        In "meta" mode, provides a list of prefixes which match the directories controlled by **bmake**.  If a file that was generated outside of |u| .OBJDIR\ |eu| but within said bailiwick is missing, the current
+        target is considered out-of-date.
+
+|u| .MAKE.META.CMP_FILTER\ |eu|
+        In "meta" mode, it can (very rarely!) be useful to filter command
+        lines before comparison.  This variable can be set to a set of
+        modifiers that are applied to each line of the old and new command that differ, if the filtered commands still differ, the target is considered out-of-date.
+
+|u| .MAKE.META.CREATED\ |eu|
+        In "meta" mode, this variable contains a list of all the meta
+        files updated.  If not empty, it can be used to trigger processing of |u| .MAKE.META.FILES\ |eu|.
+
+|u| .MAKE.META.FILES\ |eu|
+        In "meta" mode, this variable contains a list of all the meta
+        files used (updated or not).  This list can be used to process
+        the meta files to extract dependency information.
+
+|u| .MAKE.META.IGNORE_FILTER\ |eu|
+        Provides a list of variable modifiers to apply to each pathname.
+        Ignore if the expansion is an empty string.
+
+|u| .MAKE.META.IGNORE_PATHS\ |eu|
+        Provides a list of path prefixes that should be ignored; because
+        the contents are expected to change over time.
+
+|u| .MAKE.META.IGNORE_PATTERNS\ |eu|
+        Provides a list of patterns to match against pathnames.  Ignore
+        any that match.
+
+|u| .MAKE.META.PREFIX\ |eu|
+        Defines the message printed for each meta file updated in "meta
+        verbose" mode.  The default value is::
+              Building ${.TARGET:H:tA}/${.TARGET:T}
+
+|u| .MAKE.MODE\ |eu|
+        Processed after reading all makefiles.  Affects the mode that
+        **bmake** runs in.  It can contain these keywords:
+
+        **compat**
+                Like **-B**, puts **bmake** into "compat" mode.
+        **meta**
+                Puts **bmake** into "meta" mode, where meta files are created
+                for each target to capture the command run, the output
+                generated.
+
+        **curdirOk=** |u| bf\ |eu|
+                By default, **bmake** does not create |u| .meta\ |eu| files in
+                '|u| .CURDIR\ |eu|'.  This can be overridden by setting |u| bf\ |eu| to a
+                value which represents true.
+
+        **missing-meta=** |u| bf\ |eu|
+                If |u| bf\ |eu| is true, a missing |u| .meta\ |eu| file makes the target out of-date.
+
+        **env**
+                For debugging, it can be useful to include the environment in the |u| .meta\ |eu| file.
+
+        **verbose**
+                If in "meta" mode, print a clue about the target being
+                built.  This is useful if the build is otherwise running
+                silently.  The message printed is the expanded value of
+                |u| .MAKE.META.PREFIX\ |eu|.
+
+        **ignore-cmd**
+                Some makefiles have commands which are simply not stable.
+                This keyword causes them to be ignored for determining
+                whether a target is out of date in "meta" mode.  See also
+                **.NOMETA_CMP**.
+
+        **silent=** |u| bf\ |eu|
+                If |u| bf\ |eu| is true, when a .meta file is created, mark the
+                target **.SILENT**.
+
+        **randomize-targets**
+                In both compat and parallel mode, do not make the targets
+                in the usual order, but instead randomize their order.
+                This mode can be used to detect undeclared dependencies
+                between files.
+
+|u| MAKEOBJDIR\ |eu|
+        Used to create files in a separate directory, see |u| .OBJDIR\ |eu|.
+
+|u| MAKE_OBJDIR_CHECK_WRITABLE\ |eu|
+        Used to force a separate directory for the created files, even if
+        that directory is not writable, see |u| .OBJDIR\ |eu|.
+
+|u| MAKEOBJDIRPREFIX\ |eu|
+        Used to create files in a separate directory, see |u| .OBJDIR\ |eu|.
+
+|u| .MAKE.OS\ |eu|
+        The name of the operating system.  It is read-only.
+
+|u| .MAKEOVERRIDES\ |eu|
+        This variable is used to record the names of variables assigned
+        to on the command line, so that they may be exported as part of
+        'MAKEFLAGS'.  This behavior can be disabled by assigning an empty
+        value to '|u|.MAKEOVERRIDES\ |eu|' within a makefile.  Extra variables can
+        be exported from a makefile by appending their names to
+        '|u|.MAKEOVERRIDES\ |eu|'.  'MAKEFLAGS' is re-exported whenever
+        '|u|.MAKEOVERRIDES\ |eu|' is modified.
+
+|u| .MAKE.PID\ |eu|
+        The process ID of **bmake**.  It is read-only.
+
+|u| .MAKE.PPID\ |eu|
+        The parent process ID of **bmake**.  It is read-only.
+        
+         |u|\ **NOTE:**\ |eu| This is always -1.
+
+|u| MAKE_PRINT_VAR_ON_ERROR\ |eu|
+        When **bmake** stops due to an error, it sets '|u|.ERROR_TARGET\ |eu|' to the
+        name of the target that failed, '|u|.ERROR_CMD\ |eu|' to the commands of
+        the failed target, and in "meta" mode, it also sets '|u|.ERROR_CWD\ |eu|'
+        to the getcwd(3), and '|u|.ERROR_META_FILE\ |eu|' to the path of the meta
+        file (if any) describing the failed target.  It then prints its
+        name and the value of '|u|.CURDIR\ |eu|' as well as the value of any variables named in '|u|\ MAKE_PRINT_VAR_ON_ERROR\ |eu|'.
+
+|u| .MAKE.SAVE_DOLLARS\ |eu|
+        If true, '$$' are preserved when doing ':=' assignments.  The default is false, for backwards compatibility.  Set to true for
+        compatability with other makes.  If set to false, '$$' becomes
+        '$' per normal evaluation rules.
+
+|u| .MAKE.TARGET_LOCAL_VARIABLES\ |eu|
+        If set to 'false', apparent variable assignments in dependency
+        lines are treated as normal sources.
+
+|u| .MAKE.UID\ |eu|
+        The numeric ID of the user running **bmake**.  It is read-only.
+        
+         |u|\ **NOTE:**\ |eu| This is always -1.
+
+|u| .newline\ |eu|
+        This variable is simply assigned a newline character as its
+        value.  It is read-only.  This allows expansions using the **:@**
+        modifier to put a newline between iterations of the loop rather
+        than a space.  For example, in case of an error, **bmake** prints the
+        variable names and their values using::
+              ${MAKE_PRINT_VAR_ON_ERROR:@v@$v='${$v}'${.newline}@}
+
+|u| .OBJDIR\ |eu|
+        A path to the directory where the targets are built.  Its value
+        is determined by trying to chdir(2) to the following directories
+        in order and using the first match:
+
+        1.   **${MAKEOBJDIRPREFIX}${.CURDIR}**
+
+             (Only if 'MAKEOBJDIRPREFIX' is set in the environment or on
+             the command line.)
+
+        2.   **${MAKEOBJDIR}**
+
+             (Only if 'MAKEOBJDIR' is set in the environment or on the
+             command line.)
+
+        3.   **${.CURDIR}**\ |u| /obj.\ |eu|\ **${MACHINE}**
+
+        4.   **${.CURDIR}**\ |u| /obj\ |eu|
+
+        5.   **${.CURDIR}**
+
+        Variable expansion is performed on the value before it is used,
+        so expressions such as **${.CURDIR:S,^/usr/src,/var/obj,}** may be
+        used.  This is especially useful with 'MAKEOBJDIR'.
+
+        '|u| .OBJDIR\ |eu|' may be modified in the makefile via the special target
+        '**.OBJDIR**'.  In all cases, **bmake** changes to the specified directory if it exists, and sets '|u| .OBJDIR\ |eu|' to that directory
+        before executing any targets.
+
+        Except in the case of an explicit '**.OBJDIR**' target, **bmake** checks
+        that the specified directory is writable and ignores it if not.
+        This check can be skipped by setting the environment variable
+        'MAKE_OBJDIR_CHECK_WRITABLE' to "no".
+
+|u| .PARSEDIR\ |eu|
+        The directory name of the current makefile being parsed.
+
+|u| .PARSEFILE\ |eu|
+        The basename of the current makefile being parsed.  This variable
+        and '|u| .PARSEDIR\ |eu|' are both set only while the makefiles are being
+        parsed.  To retain their current values, assign them to a variable using assignment with expansion '**:=**'.
+
+|u| .PATH\ |eu|
+        The space-separated list of directories that **bmake** searches for
+        files.  To update this search list, use the special target
+        '**.PATH**' rather than modifying the variable directly.
+
+|u| %POSIX\ |eu|  Is set in POSIX mode, see the special '|u| .POSIX\ |eu|' target.
+
+|u| .SHELL\ |eu|
+        The pathname of the shell used to run target scripts.  It is
+        read-only.
+
+|u| .SUFFIXES\ |eu|
+        The list of known suffixes.  It is read-only.
+
+|u| .SYSPATH\ |eu|
+        The space-separated list of directories that **bmake** searches for
+        makefiles, referred to as the system include path.  To update
+        this search list, use the special target '**.SYSPATH**' rather than
+        modifying the variable which is read-only.
+
+|u| .TARGETS\ |eu|
+        The list of targets explicitly specified on the command line, if
+        any.
+
+|u| VPATH\ |eu|
+        The semicolon-separated  (";")  list  of  directories  that  make
+        searches for files.  This variable is supported for compatibility
+        with old make programs only, use '.PATH' instead.
+
+Variable modifiers
+------------------
+The general format of a variable expansion is:
+
+      **${** |u|\ variable\ |eu|\ [\ **:** |u|\ modifier\ |eu|\ [\ **:**\ ...]]\ **}**
+
+Each modifier begins with a colon.  To escape a colon, precede it with a
+backslash '\\'.
+
+A list of indirect modifiers can be specified via a variable, as follows:
+
+      |u| modifier_variable\ |eu| = |u| modifier\ |eu|\ [\ **:**\ ...]
+
+      **${** |u|\ variable\ |eu| **:${** |u|\ modifier_variable\ |eu| **}**\ [\ **:**\ ...]\ **}**
+
+In this case, the first modifier in the |u| modifier_variable\ |eu| does not start
+with a colon, since that colon already occurs in the referencing variable.  If any of the modifiers in the |u| modifier_variable\ |eu| contains a dollar
+sign ('$'), these must be doubled to avoid early expansion.
+
+Some modifiers interpret the expression value as a single string, others
+treat the expression value as a whitespace-separated list of words.  When
+splitting a string into words, whitespace can be escaped using double
+quotes, single quotes and backslashes, like in the shell.  The quotes and
+backslashes are retained in the words.
+
+The supported modifiers are:
+
+**:E**
+     Replaces each word with its suffix.
+
+**:H**
+     Replaces each word with its dirname.
+
+**:M** |u| pattern\ |eu|
+     Selects only those words that match |u| pattern\ |eu|.  The standard shell
+     wildcard characters ('*', '?', and '[]') may be used.  The wildcard
+     characters may be escaped with a backslash ('\\').  As a consequence
+     of the way values are split into words, matched, and then joined,
+     the construct '${VAR:M*}' removes all leading and trailing whitespace and normalizes the inter-word spacing to a single space.
+
+**:N** |u| pattern\ |eu|
+     This is the opposite of '**:M**', selecting all words which do |u| not\ |eu| match
+     |u| pattern\ |eu|.
+
+**:O**
+     Orders the words lexicographically.
+
+**:On**
+     Orders the words numerically.  A number followed by one of 'k', 'M'
+     or 'G' is multiplied by the appropriate factor, which is 1024 for
+     'k', 1048576 for 'M', or 1073741824 for 'G'.  Both upper and lowercase letters are accepted.
+
+**:Or**
+     Orders the words in reverse lexicographical order.
+
+**:Orn**
+     Orders the words in reverse numerical order.
+
+**:Ox**
+    Shuffles the words. The results are different each time you are referring to the modified variable; use the assignment with expansion '**:=**' to prevent such behavior.
+
+    For example::
+
+           LIST=                   uno due tre quattro
+           RANDOM_LIST=            ${LIST:Ox}
+           STATIC_RANDOM_LIST:=    ${LIST:Ox}
+
+           all:
+                   @echo "${RANDOM_LIST}"
+                   @echo "${RANDOM_LIST}"
+                   @echo "${STATIC_RANDOM_LIST}"
+                   @echo "${STATIC_RANDOM_LIST}"
+    | may produce output similar to:
+
+    |       quattro due tre uno
+    |       tre due quattro uno
+    |       due uno quattro tre
+    |       due uno quattro tre
+
+**:Q**
+     Quotes every shell meta-character in the value, so that it can be
+     passed safely to the shell.
+
+**:q**
+     Quotes every shell meta-character in the value, and also doubles '$'
+     characters so that it can be passed safely through recursive invocations of **bmake**.  This is equivalent to '**:S/\$/&&/g:Q**'.
+
+**:R**
+     Replaces each word with everything but its suffix.
+
+**:range**\ [\ **=**\ |u|\ count\ |eu|]
+     The value is an integer sequence representing the words of the original value, or the supplied |u| count\ |eu|.
+
+**:gmtime**\ [\ **=**\ |u|\ timestamp\ |eu|]
+     The value is interpreted as a format string for strftime(3), using
+     gmtime(3), producing the formatted timestamp.
+      Note: the '%s' format should only be used with '**:localtime**'.  If a |u| timestamp\ |eu| value is not provided or is 0, the current time is used.
+
+**:hash**
+     Computes a 32-bit hash of the value and encodes it as 8 hex digits.
+
+**:localtime**\ [\ **=** |u|\ timestamp\ |eu|]
+     The value is interpreted as a format string for strftime(3), using
+     localtime(3), producing the formatted timestamp.  If a |u| timestamp\ |eu|
+     value is not provided or is 0, the current time is used.
+
+**:mtime**\ [\ **=**\ |u|\ timestamp\ |eu|]
+     Call stat(2) with each word as pathname; use 'st_mtime' as the new
+     value.  If stat(2) fails; use |u| timestamp\ |eu| or current time.  If
+     |u| timestamp\ |eu| is set to 'error', then stat(2) failure will cause an error.
+
+**:tA**
+     Attempts to convert the value to an absolute path.
+     If that fails, the value is unchanged.
+
+**:tl**
+     Converts the value to lower-case letters.
+
+**:ts** |u| c\ |eu|
+     When joining the words after a modifier that treats the value as
+     words, the words are normally separated by a space.  This modifier
+     changes the separator to the character |u| c\ |eu|.  If |u| c\ |eu| is omitted, no separator is used.  The common escapes (including octal numeric codes)
+     work as expected.
+
+**:tu**
+     Converts the value to upper-case letters.
+
+**:tW**
+     Causes subsequent modifiers to treat the value as a single word
+     (possibly containing embedded whitespace).  See also '**:[*]**'.
+
+**:tw**
+     Causes the value to be treated as a list of words.  See also '**:[@]**'.
+
+**:S**/|u|\ old_string\ |eu|/|u|\ new_string\ |eu|/[**1gW**]
+     Modifies the first occurrence of |u| old_string\ |eu| in each word of the
+     value, replacing it with |u| new_string\ |eu|.  If a 'g' is appended to the
+     last delimiter of the pattern, all occurrences in each word are replaced.  If a '1' is appended to the last delimiter of the pattern,
+     only the first occurrence is affected.  If a 'W' is appended to the
+     last delimiter of the pattern, the value is treated as a single
+     word.  If |u| old_string\ |eu| begins with a caret ('^'), |u| old_string\ |eu| is anchored at the beginning of each word.  If |u| old_string\ |eu| ends with a
+     dollar sign ('$'), it is anchored at the end of each word.  Inside
+     |u| new_string\ |eu|, an ampersand ('&') is replaced by |u| old_string\ |eu| (without
+     the anchoring '^' or '$').  Any character may be used as the delimiter for the parts of the modifier string.  The anchoring, ampersand
+     and delimiter characters can be escaped with a backslash ('\\').
+
+     Both |u| old_string\ |eu| and |u| new_string\ |eu| may contain nested expressions.  To
+     prevent a dollar sign from starting a nested expression, escape it
+     with a backslash.
+
+**:C**/|u| pattern\ |eu|/|u| replacement\ |eu|/[**1gW**]
+     The **:C** modifier works like the **:S** modifier except that the old and
+     new strings, instead of being simple strings, are an extended regular expression |u| pattern\ |eu| (using tre) and an ed(1)-style
+     |u| replacement\ |eu|.  Normally, the first occurrence of the pattern |u| pattern\ |eu|
+     in each word of the value is substituted with |u| replacement\ |eu|.  The '1'
+     modifier causes the substitution to apply to at most one word; the
+     'g' modifier causes the substitution to apply to as many instances
+     of the search pattern |u| pattern\ |eu| as occur in the word or words it is
+     found in; the 'W' modifier causes the value to be treated as a single word (possibly containing embedded whitespace).
+
+     As for the **:S** modifier, the |u| pattern\ |eu| and |u| replacement\ |eu| are subjected to
+     variable expansion before being parsed as regular expressions.
+
+**:T**
+     Replaces each word with its last path component (basename).
+
+**:u**
+     Removes adjacent duplicate words (like uniq(1)).
+
+**:?**\ |u|\ true_string\ |eu|\ **:**\ |u|\ false_string\ |eu|
+     If the variable name (not its value), when parsed as a **.if** conditional expression, evaluates to true, return as its value the
+     |u| true_string\ |eu|, otherwise return the |u| false_string\ |eu|.  Since the variable
+     name is used as the expression, :? must be the first modifier after
+     the variable name itself--which, of course, usually contains variable expansions.  A common error is trying to use expressions like::
+           ${NUMBERS:M42:?match:no}
+     which actually tests defined(NUMBERS).  To determine if any words
+     match "42", you need to use something like::
+           ${"${NUMBERS:M42}" != "":?match:no}.
+
+**:**\ |u|\ old_string\ |eu|\ **=**\ |u|\ new_string\ |eu|
+     This is the AT&T System V UNIX style substitution.  It can only be
+     the last modifier specified, as a ':' in either |u| old_string\ |eu| or
+     |u| new_string\ |eu| is treated as a regular character, not as the end of the
+     modifier.
+
+     If |u| old_string\ |eu| does not contain the pattern matching character '%',
+     and the word ends with |u| old_string\ |eu| or equals it, that suffix is replaced with |u| new_string\ |eu|.
+
+     Otherwise, the first '%' in |u| old_string\ |eu| matches a possibly empty substring of arbitrary characters, and if the whole pattern is found in
+     the word, the matching part is replaced with |u| new_string\ |eu|, and the
+     first occurrence of '%' in |u| new_string\ |eu| (if any) is replaced with the
+     substring matched by the '%'.
+
+     Both |u| old_string\ |eu| and |u| new_string\ |eu| may contain nested expressions.  To
+     prevent a dollar sign from starting a nested expression, escape it
+     with a backslash.
+
+**:@**\ |u|\ varname\ |eu|\ **@**\ |u|\ string\ |eu|\ **@**
+     This is the loop expansion mechanism from the OSF Development Environment (ODE) make.  Unlike **.for** loops, expansion occurs at the time
+     of reference.  For each word in the value, assign the word to the
+     variable named |u| varname\ |eu| and evaluate |u| string\ |eu|.  The ODE convention is
+     that |u| varname\ |eu| should start and end with a period, for example::
+           ${LINKS:@.LINK.@${LN} ${TARGET} ${.LINK.}@}
+
+     However, a single-letter variable is often more readable::
+           
+           ${MAKE_PRINT_VAR_ON_ERROR:@v@$v='${$v}'${.newline}@}
+
+**:_**\ [\ **=**\ |u|\ var\ |eu|\ ]
+     Saves the current variable value in '$_' or the named |u| var\ |eu| for later
+     reference. |n| Example usage::
+
+           M_cmpv.units = 1 1000 1000000
+           M_cmpv = S,., ,g:_:range:@i@+ $${_:[-$$i]} \
+           \* $${M_cmpv.units:[$$i]}@:S,^,expr 0 ,1:sh
+
+           .if ${VERSION:${M_cmpv}} < ${3.1.12:L:${M_cmpv}}
+
+     Here '$_' is used to save the result of the ':S' modifier which is
+     later referenced using the index values from ':range'.
+
+**:U**\ |u|\ newval\ |eu|
+     If the variable is undefined, |u| newval\ |eu| is the value.  If the variable
+     is defined, the existing value is returned.  This is another ODE
+     make feature.  It is handy for setting per-target CFLAGS for instance::
+           ${_${.TARGET:T}_CFLAGS:U${DEF_CFLAGS}}
+     If a value is only required if the variable is undefined, use::
+           ${VAR:D:Unewval}
+
+**:D**\ |u|\ newval\ |eu|
+     If the variable is defined, |u| newval\ |eu| is the value.
+
+**:L**
+     The name of the variable is the value.
+
+**:P**
+     The path of the node which has the same name as the variable is the
+     value.  If no such node exists or its path is null, the name of the
+     variable is used.  In order for this modifier to work, the name
+     (node) must at least have appeared on the right-hand side of a dependency.
+
+**:!**\ |u|\ cmd\ |eu|\ **!**
+     The output of running |u| cmd\ |eu| is the value.
+
+**:sh**
+     The value is run as a command, and the output becomes the new value.
+
+**::=**\ |u|\ str\ |eu|
+     The variable is assigned the value |u| str\ |eu| after substitution.  This
+     modifier and its variations are useful in obscure situations such as
+     wanting to set a variable at a point where a target's shell commands
+     are being parsed.  These assignment modifiers always expand to nothing.
+
+     The '**::**' helps avoid false matches with the AT&T System V UNIX style
+     ':=' modifier and since substitution always occurs, the '::=' form
+     is vaguely appropriate.
+
+**::?=**\ |u|\ str\ |eu|
+     As for **::=** but only if the variable does not already have a value.
+
+**::+=**\ |u|\ str\ |eu|
+     Append |u| str\ |eu| to the variable.
+
+**::!=**\ |u|\ cmd\ |eu|
+     Assign the output of |u| cmd\ |eu| to the variable.
+
+**:[**\ |u|\ range\ |eu|\ **]**
+     Selects one or more words from the value, or performs other operations related to the way in which the value is split into words.
+
+     An empty value, or a value that consists entirely of whitespace, is
+     treated as a single word.  For the purposes of the '**:[]**' modifier,
+     the words are indexed both forwards using positive integers (where
+     index 1 represents the first word), and backwards using negative integers (where index -1 represents the last word).
+
+     The |u| range\ |eu| is subjected to variable expansion, and the expanded result is then interpreted as follows:
+
+     |u| index\ |eu|  Selects a single word from the value.
+
+     |u| start\ |eu|\ **..**\ |u| end\ |eu|
+            Selects all words from |u| start\ |eu| to |u| end\ |eu|, inclusive.  For example,
+            '**:[2..-1]**' selects all words from the second word to the last
+            word.  If |u| start\ |eu| is greater than |u| end\ |eu|, the words are output in
+            reverse order.  For example, '**:[-1..1]**' selects all the words
+            from last to first.  If the list is already ordered, this ef    fectively reverses the list, but it is more efficient to use
+            '**:Or**' instead of '**:O:[-1..1]**'.
+
+     \*
+            Causes subsequent modifiers to treat the value as a single
+            word (possibly containing embedded whitespace).  Analogous to
+            the effect of $* in Bourne shell.
+
+     0
+                 Means the same as '**:[*]**'.
+
+     **@**
+            Causes subsequent modifiers to treat the value as a sequence
+            of words delimited by whitespace.  Analogous to the effect of
+            $@ in Bourne shell.
+
+     **#**
+            Returns the number of words in the value.
+
+.. |u| raw:: html
+
+    <u>
+
+.. |eu| raw:: html
+
+    </u>
+
+.. |n| raw:: html
+
+    <br>
+
+.. |en| raw:: html
+
+    </br>
