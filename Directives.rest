@@ -1,0 +1,218 @@
+==========
+DIRECTIVES
+==========
+**bmake** offers directives for including makefiles, conditionals and for
+loops.  All these directives are identified by a line beginning with a
+single dot ('.') character, followed by the keyword of the directive,
+such as **include** or **if**.
+
+File inclusion
+--------------
+Files are included with either **.include** <|u| file\ |eu|\ **>** or **.include** "\ |u| file\ |eu|\ **"**.  Variables between the angle brackets or double quotes are expanded to form
+the file name.  If angle brackets are used, the included makefile is ex  pected to be in the system makefile directory.  If double quotes are
+used, the including makefile's directory and any directories specified
+using the **-I** option are searched before the system makefile directory.
+
+For compatibility with other make variants, '**include** |u| file\ |eu| ...' (without
+leading dot) is also accepted.
+
+If the include statement is written as **.-include** or as **.sinclude**, errors
+locating and/or opening include files are ignored.
+
+If the include statement is written as **.dinclude**, not only are errors lo  cating and/or opening include files ignored, but stale dependencies
+within the included file are ignored just like in |u| .MAKE.DEPENDFILE\ |eu|.
+
+Exporting variables
+-------------------
+The directives for exporting and unexporting variables are:
+
+**.export** |u| variable\ |eu| ...
+        Export the specified global variable.  If no variable list is
+        provided, all globals are exported except for internal variables
+        (those that start with '.').  This is not affected by the **-X**
+        flag, so should be used with caution.  For compatibility with
+        other make programs, **export** |u| variable\ |eu|\ **=**\ |u| value\ |eu| (without leading dot)
+        is also accepted.
+
+        Appending a variable name to |u| .MAKE.EXPORTED\ |eu| is equivalent to ex  porting a variable.
+
+**.export-env** |u| variable\ |eu| ...
+        The same as '.export', except that the variable is not appended
+        to |u| .MAKE.EXPORTED\ |eu|.  This allows exporting a value to the environ  ment which is different from that used by **bmake** internally.
+
+**.export-literal** |u| variable\ |eu| ...
+        The same as '.export-env', except that variables in the value are
+        not expanded.
+
+**.unexport** |u| variable\ |eu| ...
+        The opposite of '.export'.  The specified global |u| variable\ |eu| is re  moved from |u| .MAKE.EXPORTED\ |eu|.  If no variable list is provided, all
+        globals are unexported, and |u| .MAKE.EXPORTED\ |eu| deleted.
+
+**.unexport-env**
+        Unexport all globals previously exported and clear the environ  ment inherited from the parent.
+        Testing for |u| .MAKE.LEVEL\ |eu| being 0 would make sense.  Also note that
+        any variables which originated in the parent environment should
+        be explicitly preserved if desired.
+        |n|
+        For example::
+
+              .if ${.MAKE.LEVEL} == 0
+              PATH := ${PATH}
+              .unexport-env
+              .export PATH
+              .endif
+
+        Would result in an environment containing only 'PATH', which is
+        the minimal useful environment.  Actually '|u| .MAKE.LEVEL\ |eu|' is also
+        pushed into the new environment.
+
+Messages
+--------
+The directives for printing messages to the output are:
+
+**.info** |u| message\ |eu|
+        The message is printed along with the name of the makefile and
+        line number.
+
+**.warning** |u| message\ |eu|
+        The message prefixed by 'warning:' is printed along with the name
+        of the makefile and line number.
+
+**.error** |u| message\ |eu|
+        The message is printed along with the name of the makefile and
+        line number, **bmake** exits immediately.
+
+Conditionals
+------------
+The directives for conditionals are:
+
+**.if** [**!**]\ |u| expression\ |eu| [|u| operator\ |eu| |u| expression\ |eu| ...]
+        Test the value of an expression.
+
+**.ifdef** [**!**]\ |u| variable\ |eu| [|u| operator\ |eu| |u| variable\ |eu| ...]
+        Test whether a variable is defined.
+
+**.ifndef** [**!**]\ |u| variable\ |eu| [|u| operator\ |eu| |u| variable\ |eu| ...]
+        Test whether a variable is not defined.
+
+**.ifmake** [**!**]\ |u| target\ |eu| [|u| operator\ |eu| |u| target\ |eu| ...]
+        Test the target being requested.
+
+**.ifnmake** [**!**]\ |u| target\ |eu| [|u| operator\ |eu| |u| target\ |eu| ...]
+        Test the target being requested.
+
+**.else**   Reverse the sense of the last conditional.
+
+**.elif** [**!**]\ |u| expression\ |eu| [|u| operator\ |eu| |u| expression\ |eu| ...]
+        A combination of '**.else**' followed by '**.if**'.
+
+**.elifdef** [**!**]\ |u| variable\ |eu| [|u| operator\ |eu| |u| variable\ |eu| ...]
+        A combination of '**.else**' followed by '**.ifdef**'.
+
+**.elifndef** [**!**]\ |u| variable\ |eu| [|u| operator\ |eu| |u| variable\ |eu| ...]
+        A combination of '**.else**' followed by '**.ifndef**'.
+
+**.elifmake** [**!**]\ |u| target\ |eu| [|u| operator\ |eu| |u| target\ |eu| ...]
+        A combination of '**.else**' followed by '**.ifmake**'.
+
+**.elifnmake** [**!**]\ |u| target\ |eu| [|u| operator\ |eu| |u| target\ |eu| ...]
+        A combination of '**.else**' followed by '**.ifnmake**'.
+
+**.endif**  End the body of the conditional.
+
+The |u| operator\ |eu| may be any one of the following:
+
+**||**
+        Logical OR.
+
+**&&**
+        Logical AND; of higher precedence than '**||**'.
+
+**bmake** only evaluates a conditional as far as is necessary to determine
+its value.  Parentheses can be used to override the operator precedence.
+The boolean operator '**!**' may be used to logically negate an expression,
+typically a function call.  It is of higher precedence than '**&&**'.
+
+The value of |u| expression\ |eu| may be any of the following function call expressions:
+
+**defined**\ (|u|\ varname\ |eu|)
+        Evaluates to true if the variable |u| varname\ |eu| has been defined.
+
+**make**\ (|u|\ target\ |eu|)
+        Evaluates to true if the target was specified as part of **bmake**'s
+        command line or was declared the default target (either implicitly or explicitly, see |u| .MAIN\ |eu|) before the line containing the
+        conditional.
+
+**empty**\ (|u| varname\ |eu|\ [:\ |u|\ modifiers\ |eu|])
+        Evaluates to true if the expansion of the variable, after applying the modifiers, results in an empty string.
+
+**exists**\ (|u| pathname\ |eu|)
+        Evaluates to true if the given pathname exists.  If relative, the
+        pathname is searched for on the system search path (see |u| .PATH\ |eu|).
+
+**target**\ (|u| target\ |eu|)
+        Evaluates to true if the target has been defined.
+
+**commands**\ (|u| target\ |eu|)
+        Evaluates to true if the target has been defined and has commands
+        associated with it.
+
+|u| Expression\ |eu| may also be an arithmetic or string comparison.  Variable expansion is performed on both sides of the comparison.  If both sides are
+numeric and neither is enclosed in quotes, the comparison is done numerically, otherwise lexicographically.  A string is interpreted as a hexadecimal integer if it is preceded by 0x, otherwise it is interpreted as a
+decimal floating-point number; octal numbers are not supported.
+
+All comparisons may use the operators '**==**' and '**!=**'.  Numeric comparisons
+may also use the operators '**<**', '**<=**', '**>**' and '**>=**'.
+
+If the comparison has neither a comparison operator nor a right side, the
+expression evaluates to true if it is nonempty and its numeric value (if
+any) is not zero.
+
+When **bmake** is evaluating one of these conditional expressions, and it encounters a (whitespace-separated) word it doesn't recognize, either the
+"make" or "defined" function is applied to it, depending on the form of
+the conditional.  If the form is '**.ifdef**', '**.ifndef**' or '**.if**', the
+"defined" function is applied.  Similarly, if the form is '**.ifmake**' or
+'**.ifnmake**', the "make" function is applied.
+
+If the conditional evaluates to true, parsing of the makefile continues
+as before.  If it evaluates to false, the following lines until the corresponding '**.elif**' variant, '**.else**' or '**.endif**' are skipped.
+
+For loops
+---------
+For loops are typically used to apply a set of rules to a list of files.
+The syntax of a for loop is:
+
+ **.for** |u| variable\ |eu| [|u| variable\ |eu| ...] **in** |u| expression\ |eu|
+ |n|\ <|u| make-lines\ |eu|>
+ |n|\ **.endfor**
+
+The |u| expression\ |eu| is expanded and then split into words.  On each iteration
+of the loop, one word is taken and assigned to each |u| variable\ |eu|, in order,
+and these |u| variables\ |eu| are substituted into the |u| make-lines\ |eu| inside the body
+of the for loop.  The number of words must come out even; that is, if
+there are three iteration variables, the number of words provided must be
+a multiple of three.
+
+If '**.break**' is encountered within a **.for** loop, it causes early termina  tion of the loop, otherwise a parse error.
+
+Other directives
+----------------
+**.undef** |u| variable\ |eu| ...
+        Un-define the specified global variables.  Only global variables
+        can be un-defined.
+
+.. |u| raw:: html
+
+    <u>
+
+.. |eu| raw:: html
+
+    </u>
+
+.. |n| raw:: html
+
+    <br>
+
+.. |en| raw:: html
+
+    </br>
