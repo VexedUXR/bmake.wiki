@@ -82,6 +82,286 @@ whole script one command.  For example::
 Since **bmake** changes the current working directory to '|u| .OBJDIR\ |eu|' before executing any targets, each child process starts with that as its current
 working directory.
 
+============================
+SPECIAL SOURCES (ATTRIBUTES)
+============================
+**.EXEC**
+          Target is never out of date, but always execute commands anyway.
+
+**.IGNORE**
+          Ignore any errors from the commands associated with this target, exactly as if they all were preceded by a dash ('-').
+
+**.MADE**
+          Mark all sources of this target as being up to date.
+
+**.MAKE**
+          Execute the commands associated with this target even if the **-n**
+          or **-t** options were specified.  Normally used to mark recursive
+          **bmake**\ s.
+
+**.META**
+          Create a meta file for the target, even if it is flagged as
+          **.PHONY**, **.MAKE**, or **.SPECIAL**.  Usage in conjunction with **.MAKE** is
+          the most likely case.  In "meta" mode, the target is out-of date if the meta file is missing.
+
+**.NOMETA**
+          Do not create a meta file for the target.  Meta files are also
+          not created for **.PHONY**, **.MAKE**, or **.SPECIAL** targets.
+
+**.NOMETA_CMP**
+          Ignore differences in commands when deciding if target is out
+          of date.  This is useful if the command contains a value which
+          always changes.  If the number of commands change, though, the
+          target is still considered out of date.  The same effect ap  plies to any command line that uses the variable |u| .OODATE\ |eu|, which
+          can be used for that purpose even when not otherwise needed or
+          desired::
+
+
+                skip-compare-for-some:
+                        @echo this is compared
+                        @echo this is not ${.OODATE:M.NOMETA_CMP}
+                        @echo this is also compared
+
+          The **:M** pattern suppresses any expansion of the unwanted variable.
+
+**.NOPATH**
+          Do not search for the target in the directories specified by
+          |u| .PATH\ |eu|.
+
+**.NOTMAIN**
+          Normally **bmake** selects the first target it encounters as the
+          default target to be built if no target was specified.  This
+          source prevents this target from being selected.
+
+**.OPTIONAL**
+          If a target is marked with this attribute and **bmake** can't figure out how to create it, it ignores this fact and assumes the
+          file isn't needed or already exists.
+
+**.PHONY**
+          The target does not correspond to an actual file; it is always
+          considered to be out of date, and is not created with the **-t**
+          option.  Suffix-transformation rules are not applied to **.PHONY**
+          targets.
+
+**.PRECIOUS**
+          When **bmake** is interrupted, it normally removes any partially
+          made targets.  This source prevents the target from being removed.
+
+**.RECURSIVE**
+          Synonym for **.MAKE**.
+
+**.SILENT**
+          Do not echo any of the commands associated with this target,
+          exactly as if they all were preceded by an at sign ('@').
+
+**.USE**
+          Turn the target into **bmake**'s version of a macro.  When the target is used as a source for another target, the other target
+          acquires the commands, sources, and attributes (except for
+          **.USE**) of the source.  If the target already has commands, the
+          **.USE** target's commands are appended to them.
+
+**.USEBEFORE**
+          Like **.USE**, but instead of appending, prepend the **.USEBEFORE**
+          target commands to the target.
+
+**.WAIT**
+          If **.WAIT** appears in a dependency line, the sources that precede
+          it are made before the sources that succeed it in the line.
+          Since the dependents of files are not made until the file itself could be made, this also stops the dependents being built
+          unless they are needed for another branch of the dependency
+          tree.
+          |n|
+          So given::
+
+                x: a .WAIT b
+                        echo x
+                a:
+                        echo a
+                b: b1
+                        echo b
+                b1:
+                        echo b1
+
+          the output is always 'a', 'b1', 'b', 'x'.
+
+          The ordering imposed by **.WAIT** is only relevant for parallel
+          makes.
+
+===============
+SPECIAL TARGETS
+===============
+Special targets may not be included with other targets, i.e. they must be
+the only target specified.
+
+**.BEGIN**
+         Any command lines attached to this target are executed before
+         anything else is done.
+
+**.DEFAULT**
+         This is sort of a **.USE** rule for any target (that was used only
+         as a source) that **bmake** can't figure out any other way to create.  Only the shell script is used.  The |u| .IMPSRC\ |eu| variable of a
+         target that inherits **.DEFAULT**'s commands is set to the target's
+         own name.
+
+**.DELETE_ON_ERROR**
+         If this target is present in the makefile, it globally causes
+         make to delete targets whose commands fail.  (By default, only
+         targets whose commands are interrupted during execution are
+         deleted.  This is the historical behavior.)  This setting can be
+         used to help prevent half-finished or malformed targets from be ing left around and corrupting future rebuilds.
+
+**.END**
+         Any command lines attached to this target are executed after everything else is done successfully.
+
+**.ERROR**
+         Any command lines attached to this target are executed when an other target fails.  The |u| .ERROR_TARGET\ |eu| variable is set to the
+         target that failed.  See also |u| MAKE_PRINT_VAR_ON_ERROR\ |eu|.
+
+**.IGNORE**
+         Mark each of the sources with the **.IGNORE** attribute.  If no
+         sources are specified, this is the equivalent of specifying the
+         **-i** option.
+
+**.INTERRUPT**
+         If **bmake** is interrupted, the commands for this target are executed.
+
+**.MAIN**
+         If no target is specified when **bmake** is invoked, this target is
+         built.
+
+**.MAKEFLAGS**
+         This target provides a way to specify flags for **bmake** at the
+         time when the makefiles are read.  The flags are as if typed to
+         the shell, though the **-f** option has no effect.
+
+**.NOPATH**
+         Apply the **.NOPATH** attribute to any specified sources.
+
+**.NOTPARALLEL**
+         Disable parallel mode.
+
+**.NO_PARALLEL**
+         Synonym for **.NOTPARALLEL**, for compatibility with other pmake
+         variants.
+
+**.NOREADONLY**
+         clear the read-only attribute from the global variables speci fied as sources.
+
+**.OBJDIR**
+         The source is a new value for '|u| .OBJDIR\ |eu|'.  If it exists, **bmake**
+         changes the current working directory to it and updates the
+         value of '|u|\ .OBJDIR\ |eu|'.
+
+**.ORDER**
+         In parallel mode, the named targets are made in sequence.  This
+         ordering does not add targets to the list of targets to be made.
+
+         Since the dependents of a target do not get built until the tar get itself could be built, unless 'a' is built by another part
+         of the dependency graph, the following is a dependency loop::
+
+          .ORDER: b a
+          b: a
+
+**.PATH**
+         The sources are directories which are to be searched for files
+         not found in the current directory.  If no sources are specified, any previously specified directories are removed from the
+         search path.  If the source is the special **.DOTLAST** target, the
+         current working directory is searched last.
+
+**.PATH.**\ |u|\ suffix\ |eu|
+         Like **.PATH** but applies only to files with a particular suffix.
+         The suffix must have been previously declared with **.SUFFIXES**.
+
+**.PHONY**
+         Apply the **.PHONY** attribute to any specified sources.
+
+**.POSIX**
+         If this is the first non-comment line in the main makefile, the
+         variable |u| %POSIX\ |eu| is set to the value '1003.2' and the makefile
+         '<posix.mk>' is included if it exists, to provide POSIX-compatible default rules.  If **bmake** is run with the **-r** flag, only
+         'posix.mk' contributes to the default rules.
+
+**.PRECIOUS**
+         Apply the **.PRECIOUS** attribute to any specified sources.  If no
+         sources are specified, the **.PRECIOUS** attribute is applied to ev ery target in the file.
+
+**.READONLY**
+         set the read-only attribute on the global variables specified as
+         sources.
+
+**.SHELL**
+         Sets the shell that **bmake** uses to execute commands in jobs mode.
+         The sources are a set of |u| field\ |eu|\ **=**\ |u|\ value\ |eu| pairs.
+
+         name
+                  This is the minimal specification, used to select
+                  one of the built-in shell specs; cmd and pwsh.
+
+         path
+                  Specifies the absolute path to the shell.
+
+         echo
+                  Template to echo a command.
+
+         ignore
+                  Template to execute a command without error checking.
+        
+         check
+                  Template to execute a command with error checking.
+
+         args
+                  Arguments to be passed to the shell, this should always end with the
+                  'exec' flag (/c).
+
+         meta
+                  A list of characters that are treated specially by the shell.
+
+         special
+                  Characters that need to be escaped in a special way, multiple characters
+                  can be added in a comma separated list. e.g a,!a,b,^b, means that 'a' can
+                  be escaped using '!a' and 'b' can be escaped using '^b'.
+                  The delimiter can be anything.
+
+         separator
+                  Character used by the shell to "concatenate" commands, allowing multiple commands on one line.
+
+         escape
+                  Character used by the shell to escape characters.
+
+         comment
+                  Character used by the shell for comments.
+        
+         Example::
+
+                  .SHELL: name=cmd.exe path=C:\\Windows\\System32\\cmd.exe \
+                  echo="echo %s" ignore="%s" check="%s||exit" separator=& \
+                  meta=\n%&<>^| escape=^ special=\n,&echo:, args=/c
+
+**.SILENT**
+         Apply the **.SILENT** attribute to any specified sources.  If no
+         sources are specified, the **.SILENT** attribute is applied to every
+         command in the file.
+
+**.STALE**
+         This target gets run when a dependency file contains stale entries, having |u| .ALLSRC\ |eu| set to the name of that dependency file.
+
+**.SUFFIXES**
+         Each source specifies a suffix to **bmake**.  If no sources are
+         specified, any previously specified suffixes are deleted.  It
+         allows the creation of suffix-transformation rules.
+
+         Example::
+
+                .SUFFIXES: .c .o
+                .c.o:
+                        cc -o ${.TARGET} -c ${.IMPSRC}
+
+**.SYSPATH**
+         The sources are directories which are to be added to the system
+         include path which **bmake** searches for makefiles.  If no sources
+         are specified, any previously specified directories are removed
+         from the system include path.
+
 .. |u| raw:: html
 
     <u>
