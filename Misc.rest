@@ -1,0 +1,113 @@
+========
+COMMENTS
+========
+Comments begin with a hash ('#') character, anywhere but in a shell command line, and continue to the end of an unescaped new line.
+
+===========
+ENVIRONMENT
+===========
+**bmake** uses the following environment variables, if they exist: MACHINE,
+MACHINE_ARCH, MAKE, MAKEFLAGS, MAKEOBJDIR, MAKEOBJDIRPREFIX, MAKESYSPATH and TMPDIR.
+
+MAKEOBJDIRPREFIX and MAKEOBJDIR may only be set in the environment or on
+the command line to **bmake** and not as makefile variables; see the description of '|u| .OBJDIR\ |eu|' for more details.
+
+=====
+FILES
+=====
+.depend        list of dependencies |n|
+
+makefile       first default makefile if no makefile is specified on the command line |n|
+
+Makefile       second default makefile if no makefile is specified on the command line |n|
+
+sys.mk         system makefile |n|
+
+./mk  system makefile directory |n|
+
+=============
+COMPATIBILITY
+=============
+The basic make syntax is compatible between different make variants; however the special variables, variable modifiers and conditionals are not.
+
+Older versions
+--------------
+An incomplete list of changes in older versions of **bmake**:
+
+The way that .for loop variables are substituted changed after NetBSD 5.0
+so that they still appear to be variable expansions.  In particular this
+stops them being treated as syntax, and removes some obscure problems using them in .if statements.
+
+The way that parallel makes are scheduled changed in NetBSD 4.0 so that
+.ORDER and .WAIT apply recursively to the dependent nodes.  The algorithms used may change again in the future.
+
+Other make dialects
+-------------------
+
+Other make dialects (GNU make, SVR4 make, POSIX make, etc.) do not support most of the features of **bmake** as described in this manual.  Most notably:
+
++   The **.WAIT** and **.ORDER** declarations and most functionality pertaining to parallelization.  (GNU make supports parallelization but lacks the features needed to control it effectively.)
+
++   Directives, including for loops and conditionals and most of the forms of include files.  (GNU make has its own incompatible and less powerful syntax for conditionals.)
+
++   All built-in variables that begin with a dot.
+
++   Most of the special sources and targets that begin with a dot, with the notable exception of **.PHONY**, **.PRECIOUS**, and **.SUFFIXES**.
+
++   Variable modifiers, except for the ':old=new' string substitution, which does not portably support globbing with '%' and historically only works on declared suffixes.
+
++   The **$>** variable even in its short form; most makes support this functionality but its name varies.
+
+Some features are somewhat more portable, such as assignment with **+=**, **?=**,
+and **!=**.  The |u| .PATH\ |eu| functionality is based on an older feature **VPATH** found
+in GNU make and many versions of SVR4 make; however, historically its behavior is too ill-defined (and too buggy) to rely upon.
+
+The **$@** and **$<** variables are more or less universally portable, as is the
+**$(MAKE)** variable.  Basic use of suffix rules (for files only in the current directory, not trying to chain transformations together, etc.) is
+also reasonably portable.
+
+=======
+HISTORY
+=======
+**bmake** is derived from NetBSD make(1).
+
+A make command appeared in Version 7 AT&T UNIX.  This make implementation
+is based on Adam de Boor's pmake program, which was written for Sprite at
+Berkeley.  It was designed to be a parallel distributed make running jobs
+on different machines using a daemon called "customs".
+
+Historically the target/dependency **FRC** has been used to FoRCe rebuilding
+(since the target/dependency does not exist ... unless someone creates an
+|u| FRC\ |eu| file).
+
+====
+BUGS
+====
+The make syntax is difficult to parse.  For instance, finding the end of
+a variable's use should involve scanning each of the modifiers, using the
+correct terminator for each field.  In many places make just counts {}
+and () in order to find the end of a variable expansion.
+
+There is no way of escaping a space character in a filename.
+
+In jobs mode, when a target fails; make will put an error token into the
+job token pool.  This will cause all other instances of make using that
+token pool to abort the build and exit with error code 6.  Sometimes the
+attempt to suppress a cascade of unnecessary errors, can result in a
+seemingly unexplained '\*\*\* Error code 6'
+
+.. |u| raw:: html
+
+    <u>
+
+.. |eu| raw:: html
+
+    </u>
+
+.. |n| raw:: html
+
+    <br>
+
+.. |en| raw:: html
+
+    </br>
